@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useNavigate } from "react-router-dom";
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -15,6 +16,21 @@ interface LoginModalProps {
 }
 
 const LoginModal = ({ isOpen, onClose }: LoginModalProps) => {
+  const navigate = useNavigate();
+
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    console.log("Login realizado");
+    onClose();
+    navigate("/dashboard");
+  };
+
+  const handleSignup = () => {
+    console.log("Criar conta");
+    onClose();
+    navigate("/dashboard");
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-md">
@@ -30,7 +46,7 @@ const LoginModal = ({ isOpen, onClose }: LoginModalProps) => {
           </DialogDescription>
         </DialogHeader>
         
-        <form className="space-y-4 mt-4">
+        <form className="space-y-4 mt-4" onSubmit={handleLogin}>
           <div className="space-y-2">
             <Label htmlFor="email">E-mail</Label>
             <Input
@@ -51,7 +67,7 @@ const LoginModal = ({ isOpen, onClose }: LoginModalProps) => {
             />
           </div>
 
-          <Button variant="hero" className="w-full" size="lg">
+          <Button type="submit" variant="hero" className="w-full" size="lg">
             Entrar
           </Button>
 
@@ -60,6 +76,7 @@ const LoginModal = ({ isOpen, onClose }: LoginModalProps) => {
             <button
               type="button"
               className="text-primary font-semibold hover:underline"
+              onClick={handleSignup}
             >
               Criar conta grátis
             </button>
