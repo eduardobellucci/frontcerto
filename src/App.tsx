@@ -6,7 +6,9 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
 import Dashboard from "./pages/Dashboard";
 import CatalogExample from "./pages/CatalogExample";
+import Checkout from "./pages/Checkout"; // 👈 NOVO
 import NotFound from "./pages/NotFound";
+import ProtectedRoute from "./components/ProtectedRoute";
 
 const queryClient = new QueryClient();
 
@@ -18,9 +20,27 @@ const App = () => (
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Index />} />
-          <Route path="/dashboard" element={<Dashboard />} />
+          
+          {/* Rota protegida */}
+          <Route 
+            path="/dashboard" 
+            element={
+              <ProtectedRoute>
+                <Dashboard />
+              </ProtectedRoute>
+            } 
+          />
+          
+          {/* Catálogo de exemplo */}
           <Route path="/exemplo" element={<CatalogExample />} />
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+          
+          {/* Checkout público */}
+          <Route path="/checkout/:orderId" element={<Checkout />} /> {/* 👈 NOVO */}
+          
+          {/* Catálogo dinâmico por slug */}
+          <Route path="/:slug" element={<CatalogExample />} />
+          
+          {/* 404 - deve ficar por último */}
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>

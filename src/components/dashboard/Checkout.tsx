@@ -1,34 +1,87 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { CreditCard, CheckCircle2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
+import { paymentService } from "@/services/paymentService";
 
 export function Checkout() {
   const [isConnected, setIsConnected] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [connectionData, setConnectionData] = useState<any>(null);
   const { toast } = useToast();
 
-  const handleConnect = () => {
-    console.log("Conectar com Mercado Pago");
-    // Simulação de conexão
-    setTimeout(() => {
-      setIsConnected(true);
-      toast({
-        title: "Conectado com sucesso!",
-        description: "Sua conta do Mercado Pago foi vinculada.",
-      });
-    }, 1000);
+  useEffect(() => {
+    checkConnection();
+  }, []);
+
+  const checkConnection = async () => {
+    try {
+      setIsLoading(true);
+      const response = await paymentService.getConnectionStatus();
+      
+      if (response.success) {
+        setIsConnected(response.data.isConnected);
+        setConnectionData(response.data);
+      }
+    } catch (error: any) {
+      console.error('Erro ao verificar conexão:', error);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const handleDisconnect = () => {
-    console.log("Desconectar Mercado Pago");
-    setIsConnected(false);
-    toast({
-      title: "Desconectado",
-      description: "A conta do Mercado Pago foi desvinculada.",
-    });
+  const handleConnect = async () => {
+    try {
+      const response = await paymentService.initiateConnection();
+      
+      if (response.success && response.data.authUrl) {
+        // Redireciona para o Mercado Pago
+        window.location.href = response.data.authUrl;
+      }
+    } catch (error: any) {
+      console.error('Erro ao conectar:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível iniciar a conexão com o Mercado Pago",
+        variant: "destructive"
+      });
+    }
   };
+
+  const handleDisconnect = async () => {
+    if (!confirm('Tem certeza que deseja desconectar o Mercado Pago?')) {
+      return;
+    }
+
+    try {
+      await paymentService.disconnect();
+      
+      toast({
+        title: "Desconectado",
+        description: "A conta do Mercado Pago foi desvinculada.",
+      });
+
+      setIsConnected(false);
+      setConnectionData(null);
+    } catch (error: any) {
+      console.error('Erro ao desconectar:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível desconectar",
+        variant: "destructive"
+      });
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -120,8 +173,8 @@ export function Checkout() {
                       </p>
                       <div className="space-y-1 text-sm">
                         <p>
-                          <span className="text-muted-foreground">Conta:</span>{" "}
-                          <span className="font-medium">exemplo@modaurbana.com</span>
+                          <span className="text-muted-foreground">ID do usuário:</span>{" "}
+                          <span className="font-medium">{connectionData.userId}</span>
                         </p>
                         <p>
                           <span className="text-muted-foreground">Status:</span>{" "}

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { X, Upload } from "lucide-react";
+import { X, Upload, Link as LinkIcon } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { motion } from "framer-motion";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface ProductModalProps {
   open: boolean;
@@ -26,34 +27,54 @@ export function ProductModal({ open, onOpenChange, product, onSave }: ProductMod
   const [formData, setFormData] = useState({
     name: "",
     price: "",
+    oldPrice: "",
     sizes: [] as string[],
     paymentMethods: [] as string[],
-    image: "",
+    imageUrl: "",
   });
+
+  const [imagePreview, setImagePreview] = useState("");
 
   useEffect(() => {
     if (product) {
       setFormData({
         name: product.name,
         price: product.price.toString(),
+        oldPrice: product.oldPrice?.toString() || "",
         sizes: product.sizes,
         paymentMethods: product.paymentMethods,
-        image: product.image,
+        imageUrl: product.imageUrl,
       });
+      setImagePreview(product.imageUrl);
     } else {
       setFormData({
         name: "",
         price: "",
+        oldPrice: "",
         sizes: [],
         paymentMethods: [],
-        image: "",
+        imageUrl: "",
       });
+      setImagePreview("");
     }
   }, [product, open]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSave(formData);
+    
+    if (!formData.imageUrl) {
+      alert('Por favor, adicione uma URL de imagem');
+      return;
+    }
+
+    onSave({
+      name: formData.name,
+      price: parseFloat(formData.price),
+      oldPrice: formData.oldPrice ? parseFloat(formData.oldPrice) : undefined,
+      sizes: formData.sizes,
+      paymentMethods: formData.paymentMethods,
+      imageUrl: formData.imageUrl,
+    });
   };
 
   const toggleSize = (size: string) => {
@@ -74,6 +95,11 @@ export function ProductModal({ open, onOpenChange, product, onSave }: ProductMod
     }));
   };
 
+  const handleImageUrlChange = (url: string) => {
+    setFormData({ ...formData, imageUrl: url });
+    setImagePreview(url);
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -89,52 +115,102 @@ export function ProductModal({ open, onOpenChange, product, onSave }: ProductMod
           onSubmit={handleSubmit}
           className="space-y-6"
         >
-          {/* Image Upload */}
+          {/* Image URL Input */}
           <div className="space-y-2">
             <Label>Imagem do Produto</Label>
-            <div className="border-2 border-dashed border-border rounded-lg p-8 text-center">
-              {formData.image ? (
-                <div className="relative">
-                  <img
-                    src={formData.image}
-                    alt="Preview"
-                    className="w-full h-48 object-cover rounded-lg"
-                  />
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="icon"
-                    className="absolute top-2 right-2"
-                    onClick={() => setFormData({ ...formData, image: "" })}
+            
+            <Tabs defaultValue="url" className="w-full">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="url">
+                  <LinkIcon className="w-4 h-4 mr-2" />
+                  URL da Imagem
+                </TabsTrigger>
+                <TabsTrigger value="suggestions" disabled>
+                  <Upload className="w-4 h-4 mr-2" />
+                  Upload (Em breve)
+                </TabsTrigger>
+              </TabsList>
+              
+              <TabsContent value="url" className="space-y-4">
+                <Input
+                  type="url"
+                  placeholder="https://exemplo.com/imagem.jpg"
+                  value={formData.imageUrl}
+                  onChange={(e) => handleImageUrlChange(e.target.value)}
+                  required
+                />
+                
+                <p className="text-xs text-muted-foreground">
+                  💡 Dica: Use imagens do{" "}
+                  <a 
+                    href="https://unsplash.com" 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline"
                   >
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-              ) : (
+                    Unsplash
+                  </a>
+                  {" "}(gratuito e de alta qualidade)
+                </p>
+
+                {/* Preview */}
+                {imagePreview && (
+                  <div className="relative">
+                    <img
+                      src={imagePreview}
+                      alt="Preview"
+                      className="w-full h-48 object-cover rounded-lg"
+                      onError={() => setImagePreview("")}
+                    />
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="icon"
+                      className="absolute top-2 right-2"
+                      onClick={() => {
+                        setFormData({ ...formData, imageUrl: "" });
+                        setImagePreview("");
+                      }}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
+
+                {/* Sugestões rápidas */}
                 <div className="space-y-2">
-                  <Upload className="h-10 w-10 mx-auto text-muted-foreground" />
-                  <p className="text-sm text-muted-foreground">
-                    Clique para fazer upload da imagem
-                  </p>
-                  <Input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) {
-                        console.log("Upload de arquivo:", file.name);
-                        // Simulação de preview
-                        setFormData({
-                          ...formData,
-                          image: URL.createObjectURL(file),
-                        });
-                      }
-                    }}
-                  />
+                  <Label className="text-xs text-muted-foreground">Sugestões de imagens de moda:</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      "https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=600",
+                      "https://images.unsplash.com/photo-1434389677669-e08b4cac3105?w=600",
+                      "https://images.unsplash.com/photo-1591369822096-ffd140ec948f?w=600",
+                      "https://images.unsplash.com/photo-1583496661160-fb5886a0aaaa?w=600",
+                    ].map((url, index) => (
+                      <button
+                        key={index}
+                        type="button"
+                        onClick={() => handleImageUrlChange(url)}
+                        className="relative h-20 rounded-lg overflow-hidden border-2 border-border hover:border-primary transition-colors"
+                      >
+                        <img 
+                          src={url} 
+                          alt={`Sugestão ${index + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              )}
-            </div>
+              </TabsContent>
+
+              <TabsContent value="suggestions">
+                <div className="text-center py-8 text-muted-foreground">
+                  <Upload className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                  <p>Upload de arquivos estará disponível em breve</p>
+                </div>
+              </TabsContent>
+            </Tabs>
           </div>
 
           {/* Product Name */}
@@ -149,18 +225,34 @@ export function ProductModal({ open, onOpenChange, product, onSave }: ProductMod
             />
           </div>
 
-          {/* Price */}
-          <div className="space-y-2">
-            <Label htmlFor="price">Preço</Label>
-            <Input
-              id="price"
-              type="number"
-              step="0.01"
-              value={formData.price}
-              onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-              placeholder="0.00"
-              required
-            />
+          {/* Prices */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="price">Preço Atual (R$)</Label>
+              <Input
+                id="price"
+                type="number"
+                step="0.01"
+                min="0"
+                value={formData.price}
+                onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                placeholder="149.90"
+                required
+              />
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="oldPrice">Preço Anterior (opcional)</Label>
+              <Input
+                id="oldPrice"
+                type="number"
+                step="0.01"
+                min="0"
+                value={formData.oldPrice}
+                onChange={(e) => setFormData({ ...formData, oldPrice: e.target.value })}
+                placeholder="199.90"
+              />
+            </div>
           </div>
 
           {/* Sizes */}

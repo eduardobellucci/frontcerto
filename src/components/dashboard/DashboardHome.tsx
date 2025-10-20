@@ -1,16 +1,62 @@
+import { useEffect, useState } from "react";
 import { DollarSign, ShoppingCart, TrendingUp } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { metricsMock, weeklyChartMock, recentOrdersMock } from "@/data/mockData";
 import { motion } from "framer-motion";
+import { orderService } from "@/services/orderService";
+import { useToast } from "@/hooks/use-toast";
 
 export function DashboardHome() {
+  const [metrics, setMetrics] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    fetchMetrics();
+  }, []);
+
+  const fetchMetrics = async () => {
+    try {
+      setIsLoading(true);
+      const response = await orderService.getMetrics();
+      
+      if (response.success) {
+        setMetrics(response.data);
+      }
+    } catch (error: any) {
+      console.error('Erro ao buscar métricas:', error);
+      toast({
+        title: "Erro",
+        description: "Não foi possível carregar as métricas",
+        variant: "destructive"
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("pt-BR", {
       style: "currency",
       currency: "BRL",
     }).format(value);
   };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  if (!metrics) {
+    return (
+      <div className="text-center text-muted-foreground">
+        Não foi possível carregar as métricas
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -37,10 +83,11 @@ export function DashboardHome() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                {formatCurrency(metricsMock.monthSales)}
+                {formatCurrency(metrics.metrics.monthSales)}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                +12.5% em relação ao mês anterior
+                {metrics.metrics.salesGrowth >= 0 ? '+' : ''}
+                {metrics.metrics.salesGrowth}% em relação ao mês anterior
               </p>
             </CardContent>
           </Card>
@@ -59,9 +106,9 @@ export function DashboardHome() {
               <ShoppingCart className="h-5 w-5 text-primary" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{metricsMock.orders}</div>
+              <div className="text-2xl font-bold">{metrics.metrics.monthOrders}</div>
               <p className="text-xs text-muted-foreground mt-1">
-                +8 novos pedidos esta semana
+                Pedidos este mês
               </p>
             </CardContent>
           </Card>
@@ -81,10 +128,10 @@ export function DashboardHome() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                {formatCurrency(metricsMock.averageTicket)}
+                {formatCurrency(metrics.metrics.averageTicket)}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                +5.2% em relação ao mês anterior
+                Valor médio por pedido
               </p>
             </CardContent>
           </Card>
@@ -103,7 +150,7 @@ export function DashboardHome() {
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={weeklyChartMock}>
+              <BarChart data={metrics.weeklyChart}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                 <XAxis dataKey="day" className="text-xs" />
                 <YAxis className="text-xs" />
@@ -133,26 +180,34 @@ export function DashboardHome() {
             <CardTitle>Pedidos Recentes</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              {recentOrdersMock.map((order, index) => (
-                <div
-                  key={index}
-                  className="flex items-center justify-between p-4 rounded-lg bg-muted/50"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-10 h-10 rounded-full bg-gradient-primary" />
-                    <div>
-                      <p className="font-medium">{order.customer}</p>
-                      <p className="text-sm text-muted-foreground">{order.date}</p>
+            {metrics.recentOrders.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">
+                Nenhum pedido ainda
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {metrics.recentOrders.map((order: any, index: number) => (
+                  <div
+                    key={index}
+                    className="flex items-center justify-between p-4 rounded-lg bg-muted/50"
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className="w-10 h-10 rounded-full bg-gradient-primary" />
+                      <div>
+                        <p className="font-medium">{order.customer}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {new Date(order.date).toLocaleDateString('pt-BR')}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-semibold">{formatCurrency(order.total)}</p>
+                      <p className="text-sm text-muted-foreground">{order.status}</p>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <p className="font-semibold">{formatCurrency(order.value)}</p>
-                    <p className="text-sm text-muted-foreground">{order.status}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       </motion.div>

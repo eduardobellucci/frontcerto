@@ -1,29 +1,57 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { DashboardHome } from "@/components/dashboard/DashboardHome";
 import { Products } from "@/components/dashboard/Products";
 import { Orders } from "@/components/dashboard/Orders";
-import { Checkout } from "@/components/dashboard/Checkout";
 import { Settings } from "@/components/dashboard/Settings";
-import { Toaster } from "@/components/ui/toaster";
+import { Checkout } from "@/components/dashboard/Checkout";
+import { Balance } from "@/components/dashboard/Balance"; // 👈 NOVO
+import { Plans } from "@/components/dashboard/Plans"; // 👈 NOVO
+import { Admin } from "@/components/dashboard/Admin"; // 👈 NOVO (vamos criar)
+import { authService } from "@/services/authService";
 
-export default function Dashboard() {
-  const [currentSection, setCurrentSection] = useState("home");
+type Page = "home" | "products" | "orders" | "balance" | "plans" | "settings" | "checkout" | "admin";
+
+const Dashboard = () => {
+  const navigate = useNavigate();
+  const [currentPage, setCurrentPage] = useState<Page>("home");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
 
-  const renderSection = () => {
-    switch (currentSection) {
+  useEffect(() => {
+    // Verificar se está autenticado
+    if (!authService.isAuthenticated()) {
+      navigate('/');
+      return;
+    }
+
+    // Verificar se é admin
+    const user = authService.getUser();
+    if (user?.isAdmin) {
+      setIsAdmin(true);
+    }
+  }, [navigate]);
+
+  const renderPage = () => {
+    switch (currentPage) {
       case "home":
         return <DashboardHome />;
       case "products":
         return <Products />;
       case "orders":
         return <Orders />;
-      case "checkout":
-        return <Checkout />;
+      case "balance":
+        return <Balance />; // 👈 NOVO
+      case "plans":
+        return <Plans />; // 👈 NOVO
       case "settings":
         return <Settings />;
+      case "checkout":
+        return <Checkout />;
+      case "admin":
+        return isAdmin ? <Admin /> : <DashboardHome />; // 👈 NOVO
       default:
         return <DashboardHome />;
     }
@@ -32,26 +60,27 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-background">
       <DashboardSidebar
-        currentSection={currentSection}
-        onSectionChange={setCurrentSection}
+        currentPage={currentPage}
+        onPageChange={setCurrentPage}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
+        isAdmin={isAdmin} // 👈 NOVO
       />
       
       <DashboardHeader sidebarCollapsed={sidebarCollapsed} />
-
+      
       <main
         className="transition-all duration-300 pt-16"
         style={{
           marginLeft: sidebarCollapsed ? "4rem" : "16rem",
         }}
       >
-        <div className="container mx-auto p-6 md:p-8">
-          {renderSection()}
+        <div className="p-8">
+          {renderPage()}
         </div>
       </main>
-
-      <Toaster />
     </div>
   );
-}
+};
+
+export default Dashboard;
