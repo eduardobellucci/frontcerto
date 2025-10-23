@@ -19,14 +19,14 @@ export function DashboardSidebar({
   isAdmin = false // 👈 NOVO
 }: DashboardSidebarProps) {
   const menuItems = [
-    { id: "home" as Page, icon: Home, label: "Dashboard" },
-    { id: "products" as Page, icon: Package, label: "Produtos" },
-    { id: "orders" as Page, icon: ShoppingCart, label: "Pedidos" },
-    { id: "balance" as Page, icon: DollarSign, label: "Saldo" }, // 👈 NOVO
-    { id: "plans" as Page, icon: Crown, label: "Planos" }, // 👈 NOVO
-    { id: "checkout" as Page, icon: CreditCard, label: "Checkout" },
-    { id: "settings" as Page, icon: SettingsIcon, label: "Configurações" },
-  ];
+  { id: "home" as Page, icon: Home, label: "Dashboard" },
+  { id: "products" as Page, icon: Package, label: "Produtos" },
+  { id: "orders" as Page, icon: ShoppingCart, label: "Pedidos" },
+  { id: "balance" as Page, icon: DollarSign, label: "Saldo" },
+  { id: "plans" as Page, icon: Crown, label: "Planos" },
+  { id: "settings" as Page, icon: SettingsIcon, label: "Configurações" },
+  // REMOVIDO: checkout
+];
 
   // Adiciona item Admin se for admin
   if (isAdmin) {

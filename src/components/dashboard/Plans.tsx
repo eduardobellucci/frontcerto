@@ -317,11 +317,12 @@ export function Plans() {
               </p>
             </div>
             <div>
-              <p className="font-medium">Como funcionam as taxas?</p>
-              <p className="text-sm text-muted-foreground">
-                As taxas são cobradas sobre cada venda. Por exemplo, no plano Free (10%), uma venda de R$ 100,00 
-                resulta em R$ 90,00 no seu saldo.
-              </p>
+             <p className="font-medium">Como funcionam as taxas?</p>
+                <p className="text-sm text-muted-foreground">
+                    As taxas são cobradas sobre cada venda e vão para a plataforma. 
+                    Por exemplo, no plano Free (10%), uma venda de R$ 100,00 resulta em R$ 90,00 no seu saldo.
+                     O pagamento é processado pela plataforma LinkStyle.
+                </p>
             </div>
             <div>
               <p className="font-medium">Quando posso sacar meu saldo?</p>

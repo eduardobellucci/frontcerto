@@ -31,7 +31,7 @@ export interface AuthResponse {
     } | null;
   };
 }
-
+console.log("🟡 aqui");
 export const authService = {
   // Registro
   register: async (data: RegisterData): Promise<AuthResponse> => {
@@ -65,9 +65,10 @@ export const authService = {
   // Login
   login: async (data: LoginData): Promise<AuthResponse> => {
     try {
+      console.log("🟡 Tentando login com:", data);
       console.log('🔐 Enviando requisição de login...');
       const response = await api.post('/auth/login', data);
-      
+
       console.log('📥 Resposta do login:', response.data);
       
       // Salva token e dados do usuário

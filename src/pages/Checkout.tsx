@@ -1,92 +1,216 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Loader2, CheckCircle2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Label } from "@/components/ui/label";
-import { motion } from "framer-motion";
-import { useToast } from "@/hooks/use-toast";
-import { orderService } from "@/services/orderService";
 import { api } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ArrowLeft, Tag } from "lucide-react";
+import { CheckoutSummary } from "@/components/checkout/CheckoutSummary";
+import { PaymentMethodSelector } from "@/components/checkout/PaymentMethodSelector";
+import { CreditCardForm } from "@/components/checkout/CreditCardForm";
+import { PixPayment } from "@/components/checkout/PixPayment";
+import { BoletoPayment } from "@/components/checkout/BoletoPayment";
+
+interface Product {
+  _id: string;
+  name: string;
+  price: number;
+  imageUrl: string;
+  storeId: {
+    name: string;
+    slug: string;
+  };
+}
+
+type PaymentMethod = 'credit_card' | 'pix' | 'boleto';
 
 const Checkout = () => {
-  const { orderId } = useParams();
+  const { productId } = useParams<{ productId: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  const [order, setOrder] = useState<any>(null);
-  const [store, setStore] = useState<any>(null);
+  const [product, setProduct] = useState<Product | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<'pix' | 'credit_card' | 'boleto'>('pix');
-  const [payment, setPayment] = useState<any>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('credit_card');
+  const [cardData, setCardData] = useState<any>({});
+  const [couponCode, setCouponCode] = useState('');
+  const [discount, setDiscount] = useState(0);
+
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    document: '',
+    zipCode: '',
+    street: '',
+    number: '',
+    complement: '',
+    neighborhood: '',
+    city: '',
+    state: ''
+  });
 
   useEffect(() => {
-    if (orderId) {
-      fetchCheckout();
+    if (productId) {
+      fetchProduct();
     }
-  }, [orderId]);
+  }, [productId]);
 
-  const fetchCheckout = async () => {
+  const fetchProduct = async () => {
     try {
       setIsLoading(true);
-
-      const response = await api.post('/checkout/create', { orderId });
-
+      const response = await api.get(`/products/public/${productId}`);
+      
       if (response.data.success) {
-        setOrder(response.data.data.order);
-        setStore(response.data.data.store);
+        setProduct(response.data.data);
       }
-
     } catch (error: any) {
-      console.error('Erro ao buscar checkout:', error);
+      console.error('❌ Erro ao buscar produto:', error);
       toast({
         title: "Erro",
-        description: "Não foi possível carregar o checkout",
+        description: "Produto não encontrado",
         variant: "destructive"
       });
+      navigate(-1);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handlePayment = async () => {
-    try {
-      setIsProcessing(true);
+  const handleApplyCoupon = () => {
+    // Simulação de cupom - você pode implementar validação real no backend
+    if (couponCode.toUpperCase() === 'DESC10') {
+      setDiscount(10);
+      toast({
+        title: "Cupom aplicado!",
+        description: "Você ganhou 10% de desconto",
+      });
+    } else {
+      toast({
+        title: "Cupom inválido",
+        description: "Este cupom não existe ou expirou",
+        variant: "destructive"
+      });
+    }
+  };
 
-      const response = await api.post('/checkout/process', {
-        orderId: order._id,
-        paymentMethod
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsProcessing(true);
+
+    try {
+      console.log('🛍️ Iniciando processo de compra...');
+
+      // Validar dados do cartão se for cartão de crédito
+      if (paymentMethod === 'credit_card') {
+        if (!cardData.cardNumber || !cardData.cardExpiry || !cardData.cardCvv || !cardData.cardName) {
+          toast({
+            title: "Dados do cartão incompletos",
+            description: "Preencha todos os dados do cartão",
+            variant: "destructive"
+          });
+          setIsProcessing(false);
+          return;
+        }
+      }
+
+      // PASSO 1: Criar o pedido
+      console.log('📝 Criando pedido...');
+      const orderResponse = await api.post('/orders', {
+        productId: productId,
+        customer: {
+          name: formData.name,
+          email: formData.email,
+          phone: formData.phone,
+          document: formData.document
+        },
+        shipping: {
+          zipCode: formData.zipCode,
+          street: formData.street,
+          number: formData.number,
+          complement: formData.complement,
+          neighborhood: formData.neighborhood,
+          city: formData.city,
+          state: formData.state
+        }
       });
 
-      if (response.data.success) {
-        setPayment(response.data.data);
+      if (!orderResponse.data.success) {
+        throw new Error(orderResponse.data.message || 'Erro ao criar pedido');
+      }
 
+      const order = orderResponse.data.data;
+      console.log('✅ Pedido criado:', order._id);
+
+      // PASSO 2: Criar checkout
+      console.log('💳 Criando checkout...');
+      const checkoutResponse = await api.post('/checkout/create', {
+        orderId: order._id
+      });
+
+      if (!checkoutResponse.data.success) {
+        throw new Error(checkoutResponse.data.message || 'Erro ao criar checkout');
+      }
+
+      console.log('✅ Checkout criado!');
+
+      // PASSO 3: Processar pagamento
+      console.log('💰 Processando pagamento...');
+      const paymentResponse = await api.post('/checkout/process', {
+        orderId: order._id,
+        paymentMethod: paymentMethod,
+        installments: cardData.installments || 1,
+        cardData: paymentMethod === 'credit_card' ? cardData : undefined
+      });
+
+      if (!paymentResponse.data.success) {
+        throw new Error(paymentResponse.data.message || 'Erro ao processar pagamento');
+      }
+
+      console.log('✅ Pagamento processado!');
+
+      // PASSO 4: Redirecionar conforme método de pagamento
+      const { initPoint, sandboxInitPoint } = paymentResponse.data.data;
+      
+      if (initPoint || sandboxInitPoint) {
         toast({
-          title: "Pagamento criado!",
-          description: "Siga as instruções para concluir o pagamento",
+          title: "Redirecionando para pagamento...",
+          description: "Você será redirecionado para completar o pagamento.",
         });
+
+        setTimeout(() => {
+          window.location.href = sandboxInitPoint || initPoint;
+        }, 1000);
+      } else {
+        // Se não tem link (erro), mostrar mensagem
+        toast({
+          title: "Pedido criado!",
+          description: `Pedido ${order.orderNumber} registrado. Você receberá instruções de pagamento por email.`,
+        });
+
+        setTimeout(() => {
+          navigate(`/payment-pending?order=${order.orderNumber}`);
+        }, 2000);
       }
 
     } catch (error: any) {
-      console.error('Erro ao processar pagamento:', error);
+      console.error('❌ Erro no checkout:', error);
       toast({
-        title: "Erro",
-        description: error.response?.data?.message || "Não foi possível processar o pagamento",
+        title: "Erro ao processar pedido",
+        description: error.response?.data?.message || error.message || "Tente novamente",
         variant: "destructive"
       });
-    } finally {
       setIsProcessing(false);
     }
   };
 
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: "BRL",
-    }).format(value);
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
   };
 
   if (isLoading) {
@@ -97,326 +221,222 @@ const Checkout = () => {
     );
   }
 
-  if (!order || !store) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-4">
-        <h1 className="text-2xl font-bold mb-4">Pedido não encontrado</h1>
-        <Button onClick={() => navigate('/')}>
-          Voltar para Home
-        </Button>
-      </div>
-    );
+  if (!product) {
+    return null;
   }
 
-  // Se já tem pagamento aprovado, mostrar sucesso
-  if (payment?.status === 'approved') {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-background">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="max-w-md w-full"
-        >
-          <Card className="border-green-500/20 bg-green-500/5">
-            <CardContent className="p-8 text-center">
-              <div className="w-16 h-16 rounded-full bg-green-500/10 flex items-center justify-center mx-auto mb-4">
-                <CheckCircle2 className="h-8 w-8 text-green-600" />
-              </div>
-              <h1 className="text-2xl font-bold mb-2">Pagamento Aprovado!</h1>
-              <p className="text-muted-foreground mb-6">
-                Seu pedido #{order.orderNumber} foi confirmado
-              </p>
-              <Button
-                onClick={() => navigate(`/${store.slug}`)}
-                className="w-full"
-              >
-                Voltar para a Loja
-              </Button>
-            </CardContent>
-          </Card>
-        </motion.div>
-      </div>
-    );
-  }
-
-  // Se tem pagamento pendente (PIX ou Boleto)
-  if (payment && ['pix', 'boleto'].includes(paymentMethod)) {
-    return (
-      <div className="min-h-screen bg-background p-4">
-        <div className="container mx-auto max-w-2xl py-8">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-          >
-            <Card>
-              <CardHeader>
-                <CardTitle>Finalize seu Pagamento</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                {/* PIX */}
-                {paymentMethod === 'pix' && payment.pixQrCode && (
-                  <div className="text-center space-y-4">
-                    <p className="text-lg font-semibold">Pague com PIX</p>
-                    <div className="bg-white p-4 rounded-lg inline-block">
-                      <img
-                        src={`data:image/png;base64,${payment.pixQrCodeBase64}`}
-                        alt="QR Code PIX"
-                        className="w-64 h-64"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <p className="text-sm text-muted-foreground">
-                        Ou copie o código PIX:
-                      </p>
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={payment.pixQrCode}
-                          readOnly
-                          className="flex-1 px-3 py-2 text-sm border rounded-lg bg-muted"
-                        />
-                        <Button
-                          onClick={() => {
-                            navigator.clipboard.writeText(payment.pixQrCode);
-                            toast({
-                              title: "Copiado!",
-                              description: "Código PIX copiado para a área de transferência",
-                            });
-                          }}
-                        >
-                          Copiar
-                        </Button>
-                      </div>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      O pagamento será confirmado automaticamente
-                    </p>
-                  </div>
-                )}
-
-                {/* Boleto */}
-                {paymentMethod === 'boleto' && payment.boletoUrl && (
-                  <div className="text-center space-y-4">
-                    <p className="text-lg font-semibold">Boleto Gerado</p>
-                    <Button
-                      onClick={() => window.open(payment.boletoUrl, '_blank')}
-                      size="lg"
-                      className="w-full"
-                    >
-                      Ver Boleto
-                    </Button>
-                    {payment.boletoBarcode && (
-                      <div className="space-y-2">
-                        <p className="text-sm text-muted-foreground">
-                          Código de barras:
-                        </p>
-                        <div className="flex gap-2">
-                          <input
-                            type="text"
-                            value={payment.boletoBarcode}
-                            readOnly
-                            className="flex-1 px-3 py-2 text-sm border rounded-lg bg-muted font-mono"
-                          />
-                          <Button
-                            onClick={() => {
-                              navigator.clipboard.writeText(payment.boletoBarcode);
-                              toast({
-                                title: "Copiado!",
-                                description: "Código copiado para a área de transferência",
-                              });
-                            }}
-                          >
-                            Copiar
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <Button
-                  variant="outline"
-                  onClick={() => navigate(`/${store.slug}`)}
-                  className="w-full"
-                >
-                  Voltar para a Loja
-                </Button>
-              </CardContent>
-            </Card>
-          </motion.div>
-        </div>
-      </div>
-    );
-  }
-
-  // Tela de seleção de pagamento
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <div className="border-b border-border">
-        <div className="container mx-auto px-4 py-4 max-w-6xl">
-          <button
-            onClick={() => navigate(`/${store.slug}`)}
-            className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <ArrowLeft className="w-5 h-5" />
-            <span>Voltar para a loja</span>
-          </button>
-        </div>
-      </div>
+    <div className="min-h-screen bg-background py-8 px-4">
+      <div className="max-w-7xl mx-auto">
+        <Button
+          variant="ghost"
+          onClick={() => navigate(-1)}
+          className="mb-6"
+        >
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Voltar
+        </Button>
 
-      {/* Conteúdo */}
-      <div className="container mx-auto px-4 py-8 max-w-6xl">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Resumo do Pedido */}
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-          >
-            <Card>
-              <CardHeader>
-                <CardTitle>Resumo do Pedido</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                {/* Produtos */}
-                <div className="space-y-3">
-                  {order.items.map((item: any, index: number) => (
-                    <div key={index} className="flex gap-3">
-                      <img
-                        src={item.productImage}
-                        alt={item.productName}
-                        className="w-16 h-16 object-cover rounded"
-                      />
-                      <div className="flex-1">
-                        <p className="font-medium">{item.productName}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {item.size && `Tamanho: ${item.size} • `}
-                          Qtd: {item.quantity}
-                        </p>
-                      </div>
-                      <p className="font-semibold">
-                        {formatCurrency(item.price * item.quantity)}
-                      </p>
-                    </div>
-                  ))}
+        <div className="grid lg:grid-cols-3 gap-8">
+          {/* Coluna da Esquerda - Formulário */}
+          <div className="lg:col-span-2">
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {/* Dados Pessoais */}
+              <div className="bg-card rounded-lg p-6 space-y-4">
+                <h2 className="text-xl font-bold">Dados Pessoais</h2>
+
+                <div>
+                  <Label htmlFor="name">Nome Completo</Label>
+                  <Input
+                    id="name"
+                    name="name"
+                    value={formData.name}
+                    onChange={handleChange}
+                    required
+                  />
                 </div>
 
-                {/* Total */}
-                <div className="pt-4 border-t border-border">
-                  <div className="flex justify-between items-center">
-                    <span className="text-lg font-semibold">Total</span>
-                    <span className="text-2xl font-bold text-primary">
-                      {formatCurrency(order.total)}
-                    </span>
+                <div className="grid md:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="email">E-mail</Label>
+                    <Input
+                      id="email"
+                      name="email"
+                      type="email"
+                      value={formData.email}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="phone">Telefone</Label>
+                    <Input
+                      id="phone"
+                      name="phone"
+                      value={formData.phone}
+                      onChange={handleChange}
+                      placeholder="(00) 00000-0000"
+                      required
+                    />
                   </div>
                 </div>
 
-                {/* Endereço */}
-                <div className="pt-4 border-t border-border">
-                  <p className="font-medium mb-2">Entregar em:</p>
-                  <div className="p-3 rounded-lg bg-muted/50 text-sm">
-                    <p>{order.customer.address.street}, {order.customer.address.number}</p>
-                    {order.customer.address.complement && (
-                      <p>{order.customer.address.complement}</p>
-                    )}
-                    <p>
-                      {order.customer.address.neighborhood} - {order.customer.address.city}/
-                      {order.customer.address.state}
-                    </p>
-                    <p>CEP: {order.customer.address.zipCode}</p>
+                <div>
+                  <Label htmlFor="document">CPF</Label>
+                  <Input
+                    id="document"
+                    name="document"
+                    value={formData.document}
+                    onChange={handleChange}
+                    placeholder="000.000.000-00"
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* Endereço */}
+              <div className="bg-card rounded-lg p-6 space-y-4">
+                <h2 className="text-xl font-bold">Endereço de Entrega</h2>
+
+                <div>
+                  <Label htmlFor="zipCode">CEP</Label>
+                  <Input
+                    id="zipCode"
+                    name="zipCode"
+                    value={formData.zipCode}
+                    onChange={handleChange}
+                    placeholder="00000-000"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="street">Rua</Label>
+                  <Input
+                    id="street"
+                    name="street"
+                    value={formData.street}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+
+                <div className="grid md:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="number">Número</Label>
+                    <Input
+                      id="number"
+                      name="number"
+                      value={formData.number}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="complement">Complemento</Label>
+                    <Input
+                      id="complement"
+                      name="complement"
+                      value={formData.complement}
+                      onChange={handleChange}
+                      placeholder="Opcional"
+                    />
                   </div>
                 </div>
-              </CardContent>
-            </Card>
-          </motion.div>
 
-          {/* Forma de Pagamento */}
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.1 }}
-          >
-            <Card>
-              <CardHeader>
-                <CardTitle>Forma de Pagamento</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <RadioGroup value={paymentMethod} onValueChange={(value: any) => setPaymentMethod(value)}>
-                  <div className="space-y-3">
-                    {/* PIX */}
-                    <div className="flex items-center space-x-3 p-4 rounded-lg border border-border hover:border-primary transition-colors cursor-pointer">
-                      <RadioGroupItem value="pix" id="pix" />
-                      <Label htmlFor="pix" className="flex-1 cursor-pointer">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <p className="font-medium">PIX</p>
-                            <p className="text-sm text-muted-foreground">
-                              Aprovação instantânea
-                            </p>
-                          </div>
-                          <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/20">
-                            Recomendado
-                          </Badge>
-                        </div>
-                      </Label>
-                    </div>
-
-                    {/* Cartão de Crédito */}
-                    <div className="flex items-center space-x-3 p-4 rounded-lg border border-border hover:border-primary transition-colors cursor-pointer">
-                      <RadioGroupItem value="credit_card" id="credit_card" />
-                      <Label htmlFor="credit_card" className="flex-1 cursor-pointer">
-                        <div>
-                          <p className="font-medium">Cartão de Crédito</p>
-                          <p className="text-sm text-muted-foreground">
-                            Parcelamento em até 12x
-                          </p>
-                        </div>
-                      </Label>
-                    </div>
-
-                    {/* Boleto */}
-                    <div className="flex items-center space-x-3 p-4 rounded-lg border border-border hover:border-primary transition-colors cursor-pointer">
-                      <RadioGroupItem value="boleto" id="boleto" />
-                      <Label htmlFor="boleto" className="flex-1 cursor-pointer">
-                        <div>
-                          <p className="font-medium">Boleto Bancário</p>
-                          <p className="text-sm text-muted-foreground">
-                            Confirmação em até 2 dias úteis
-                          </p>
-                        </div>
-                      </Label>
-                    </div>
-                  </div>
-                </RadioGroup>
-
-                {/* Botão de Pagamento */}
-                <Button
-                  onClick={handlePayment}
-                  disabled={isProcessing}
-                  className="w-full"
-                  size="lg"
-                >
-                  {isProcessing ? (
-                    <>
-                      <Loader2 className="h-5 w-5 mr-2 animate-spin" />
-                      Processando...
-                    </>
-                  ) : (
-                    <>
-                      Pagar {formatCurrency(order.total)}
-                    </>
-                  )}
-                </Button>
-
-                {/* Informações de Segurança */}
-                <div className="pt-4 border-t border-border">
-                  <p className="text-xs text-muted-foreground text-center">
-                    🔒 Pagamento 100% seguro via Mercado Pago
-                  </p>
+                <div>
+                  <Label htmlFor="neighborhood">Bairro</Label>
+                  <Input
+                    id="neighborhood"
+                    name="neighborhood"
+                    value={formData.neighborhood}
+                    onChange={handleChange}
+                    required
+                  />
                 </div>
-              </CardContent>
-            </Card>
-          </motion.div>
+
+                <div className="grid md:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="city">Cidade</Label>
+                    <Input
+                      id="city"
+                      name="city"
+                      value={formData.city}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="state">Estado</Label>
+                    <Input
+                      id="state"
+                      name="state"
+                      value={formData.state}
+                      onChange={handleChange}
+                      placeholder="SP"
+                      maxLength={2}
+                      required
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Forma de Pagamento */}
+              <div className="bg-card rounded-lg p-6">
+                <PaymentMethodSelector
+                  selected={paymentMethod}
+                  onSelect={setPaymentMethod}
+                />
+
+                {/* Formulário específico por método */}
+                {paymentMethod === 'credit_card' && (
+                  <CreditCardForm onCardDataChange={setCardData} />
+                )}
+                {paymentMethod === 'pix' && <PixPayment />}
+                {paymentMethod === 'boleto' && <BoletoPayment />}
+              </div>
+
+              {/* Cupom de Desconto */}
+              <div className="bg-card rounded-lg p-6">
+                <h3 className="font-semibold mb-4 flex items-center gap-2">
+                  <Tag className="h-5 w-5" />
+                  Cupom de Desconto
+                </h3>
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="Digite seu cupom"
+                    value={couponCode}
+                    onChange={(e) => setCouponCode(e.target.value)}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleApplyCoupon}
+                  >
+                    Aplicar
+                  </Button>
+                </div>
+              </div>
+
+              {/* Botão de Finalizar */}
+              <Button
+                type="submit"
+                className="w-full"
+                size="lg"
+                disabled={isProcessing}
+              >
+                {isProcessing ? 'Processando...' : 'Finalizar Compra'}
+              </Button>
+            </form>
+          </div>
+
+          {/* Coluna da Direita - Resumo */}
+          <div className="lg:col-span-1">
+            <CheckoutSummary product={product} discount={discount} />
+          </div>
         </div>
       </div>
     </div>

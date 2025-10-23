@@ -12,7 +12,7 @@ import { Plans } from "@/components/dashboard/Plans"; // 👈 NOVO
 import { Admin } from "@/components/dashboard/Admin"; // 👈 NOVO (vamos criar)
 import { authService } from "@/services/authService";
 
-type Page = "home" | "products" | "orders" | "balance" | "plans" | "settings" | "checkout" | "admin";
+type Page = "home" | "products" | "orders" | "balance" | "plans" | "settings" | "admin";
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -23,7 +23,8 @@ const Dashboard = () => {
   useEffect(() => {
     // Verificar se está autenticado
     if (!authService.isAuthenticated()) {
-      navigate('/');
+       console.warn("🚫 Usuário não autenticado!");
+  alert("Você não está autenticado!");
       return;
     }
 
@@ -34,28 +35,26 @@ const Dashboard = () => {
     }
   }, [navigate]);
 
-  const renderPage = () => {
-    switch (currentPage) {
-      case "home":
-        return <DashboardHome />;
-      case "products":
-        return <Products />;
-      case "orders":
-        return <Orders />;
-      case "balance":
-        return <Balance />; // 👈 NOVO
-      case "plans":
-        return <Plans />; // 👈 NOVO
-      case "settings":
-        return <Settings />;
-      case "checkout":
-        return <Checkout />;
-      case "admin":
-        return isAdmin ? <Admin /> : <DashboardHome />; // 👈 NOVO
-      default:
-        return <DashboardHome />;
-    }
-  };
+ const renderPage = () => {
+  switch (currentPage) {
+    case "home":
+      return <DashboardHome />;
+    case "products":
+      return <Products />;
+    case "orders":
+      return <Orders />;
+    case "balance":
+      return <Balance />;
+    case "plans":
+      return <Plans />;
+    case "settings":
+      return <Settings />;
+    case "admin":
+      return isAdmin ? <Admin /> : <DashboardHome />;
+    default:
+      return <DashboardHome />;
+  }
+};
 
   return (
     <div className="min-h-screen bg-background">

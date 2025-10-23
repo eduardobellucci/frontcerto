@@ -98,18 +98,39 @@ const LoginModal = ({ isOpen, onClose }: LoginModalProps) => {
         });
 
         // Fechar modal
-        onClose();
-        
-        // Aguardar antes de redirecionar
-        console.log('⏳ Aguardando antes de redirecionar...');
-        await new Promise(resolve => setTimeout(resolve, 300));
-        
-        console.log('🔄 Redirecionando para /dashboard');
-        navigate('/dashboard', { replace: true });
+onClose();
+
+// 🕒 Aguarda o localStorage salvar corretamente
+await new Promise(resolve => setTimeout(resolve, 500));
+
+// 🚨 Confere se o token foi salvo
+const savedToken = localStorage.getItem('linkstyle_token');
+if (!savedToken) {
+  console.warn("🚫 Token não encontrado após login!");
+  toast({
+    title: "Erro",
+    description: "Falha ao autenticar. Tente novamente.",
+    variant: "destructive"
+  });
+  setIsLoading(false);
+  return;
+}
+
+console.log("✅ Token confirmado, redirecionando...");
+navigate('/dashboard', { replace: true });
       }
     } catch (error: any) {
       console.error('❌ Erro na autenticação:', error);
-      
+      if (error.response?.status === 401) {
+  setError("Email ou senha inválidos");
+  toast({
+    title: "Credenciais incorretas",
+    description: "Verifique seu email e senha e tente novamente.",
+    variant: "destructive"
+  });
+  setIsLoading(false);
+  return;
+}
       let errorMessage = 'Erro ao processar requisição';
       
       if (error.response) {

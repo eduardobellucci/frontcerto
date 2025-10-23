@@ -2,6 +2,7 @@ import { ExternalLink, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { authService } from "@/services/authService";
 import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
 
 interface DashboardHeaderProps {
   sidebarCollapsed: boolean;
@@ -9,12 +10,29 @@ interface DashboardHeaderProps {
 
 export function DashboardHeader({ sidebarCollapsed }: DashboardHeaderProps) {
   const navigate = useNavigate();
-  const store = authService.getStore();
-  const user = authService.getUser();
+  const [store, setStore] = useState<any>(null);
+  const [user, setUser] = useState<any>(null);
+
+  useEffect(() => {
+    // Buscar dados do localStorage
+    const storeData = authService.getStore();
+    const userData = authService.getUser();
+    
+    console.log('📦 Store data:', storeData);
+    console.log('👤 User data:', userData);
+    
+    setStore(storeData);
+    setUser(userData);
+  }, []);
 
   const handleViewStore = () => {
     if (store?.slug) {
-      window.open(`/${store.slug}`, '_blank');
+      const storeUrl = `/${store.slug}`;
+      console.log('🔗 Abrindo loja:', storeUrl);
+      window.open(storeUrl, '_blank');
+    } else {
+      console.error('❌ Slug da loja não encontrado:', store);
+      alert('Erro: Slug da loja não encontrado. Configure nas Configurações.');
     }
   };
 
@@ -34,18 +52,32 @@ export function DashboardHeader({ sidebarCollapsed }: DashboardHeaderProps) {
       <div className="h-full flex items-center justify-between px-6">
         <div>
           <h2 className="text-lg font-semibold">{store?.name || 'Minha Loja'}</h2>
-          {store?.slug && (
+          {store?.slug ? (
             <p className="text-xs text-muted-foreground">
               linkstyle.app/{store.slug}
+            </p>
+          ) : (
+            <p className="text-xs text-red-500">
+              Configure o slug nas Configurações
             </p>
           )}
         </div>
 
         <div className="flex items-center gap-4">
-          {store?.slug && (
+          {store?.slug ? (
             <Button variant="outline" onClick={handleViewStore} className="gap-2">
               <ExternalLink className="h-4 w-4" />
               Ver minha loja
+            </Button>
+          ) : (
+            <Button 
+              variant="outline" 
+              onClick={() => navigate('/dashboard')} 
+              className="gap-2"
+              disabled
+            >
+              <ExternalLink className="h-4 w-4" />
+              Configure o slug
             </Button>
           )}
 

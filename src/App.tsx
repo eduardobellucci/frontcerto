@@ -11,7 +11,7 @@ import NotFound from "./pages/NotFound";
 import ProtectedRoute from "./components/ProtectedRoute";
 
 const queryClient = new QueryClient();
-
+ console.warn("Aqui");
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -25,6 +25,7 @@ const App = () => (
           <Route 
             path="/dashboard" 
             element={
+              
               <ProtectedRoute>
                 <Dashboard />
               </ProtectedRoute>
@@ -35,8 +36,8 @@ const App = () => (
           <Route path="/exemplo" element={<CatalogExample />} />
           
           {/* Checkout público */}
-          <Route path="/checkout/:orderId" element={<Checkout />} /> {/* 👈 NOVO */}
           
+           <Route path="/checkout/:productId" element={<Checkout />} />
           {/* Catálogo dinâmico por slug */}
           <Route path="/:slug" element={<CatalogExample />} />
           
